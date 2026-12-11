@@ -93,9 +93,9 @@ const FRASES_FUGACES = [
   // 'Cada estrella fugaz es un abrazo que viaja hasta vos.',
 ];
 const NOMBRE = 'Belén Banega';    // ← su nombre (o déjalo en 'ella')
-const MAX_ESTRELLAS = 150; // etapa 1: las primeras 150 veces son estrellas
-const MAX_FLORES = 100;    // etapa 2: las siguientes 100 son flores
-const MAX_PASTO = 1400;    // etapa 3: después, cada vez es un tallo de pasto
+const MAX_ESTRELLAS = 150; // tope de estrellas
+const MAX_FLORES = 100;    // tope de flores
+const MAX_PASTO = 1400;    // tope de tallos (los pensamientos se reparten: estrella, flor, tallo, estrella, flor...)
 // ═══════════════════════════════════════════════════════════════════════════
 (()=>{
 const $=id=>document.getElementById(id),cv=$('c'),ctx=cv.getContext('2d');
@@ -174,20 +174,23 @@ function build(){
  [fog,g]=mk(W,H);q=g.createLinearGradient(0,hy-H*.1,0,hy+H*.07);q.addColorStop(0,'rgba(120,150,215,0)');q.addColorStop(.55,'rgba(120,150,215,.17)');q.addColorStop(1,'rgba(120,150,215,0)');g.fillStyle=q;g.fillRect(0,hy-H*.1,W,H*.17);
  [vig,g]=mk(W,H);q=g.createRadialGradient(W/2,H*.5,Math.min(W,H)*.3,W/2,H*.5,Math.max(W,H)*.78);q.addColorStop(0,'rgba(0,0,12,0)');q.addColorStop(1,'rgba(0,0,12,.6)');g.fillStyle=q;g.fillRect(0,0,W,H);
  }
- nS=Math.min(V,MAX_ESTRELLAS);nF=clamp(V-MAX_ESTRELLAS,0,MAX_FLORES);nG=clamp(V-MAX_ESTRELLAS-MAX_FLORES,0,MAX_PASTO);
+ // reparto intercalado: estrella, flor, tallo, estrella, flor, tallo... (si un tipo se llena, sigue con los otros)
+ const cap={s:MAX_ESTRELLAS,f:MAX_FLORES,b:MAX_PASTO},cnt={s:0,f:0,b:0},ord3=['s','f','b'],kinds=[];
+ for(let n=1;n<=V;n++){let k=ord3[(n-1)%3],tr=0;while(cnt[k]>=cap[k]&&tr++<3)k=ord3[(ord3.indexOf(k)+1)%3];if(cnt[k]>=cap[k])break;kinds.push({k,i:cnt[k]++,n})}
+ nS=cnt.s;nF=cnt.f;nG=cnt.b;
  // ── pensamientos: cada uno tiene su lugar fijo; los nuevos nacen con animación
  const y0=hy+H*.05,step=Math.min(.4,6/Math.max(1,V-prev)),bd=k=>k>prev?t+1.2+(k-prev-1)*step:-10;
  const r1=mulberry(101),r2=mulberry(202),r3=mulberry(303),rr=(r,a,b)=>a+r()*(b-a);
- stars=[];for(let i=0;i<nS;i++){let x,y,n=0;do{x=rr(r1,.03,.97)*W;y=rr(r1,.04,.66)*hy;n++}while(n<8&&Math.hypot(x-mX,y-mY)<mr*2.4);
-  const big=r1()<.12;stars.push({k:'star',n:i+1,x,y,s:big?rr(r1,9,13):rr(r1,4.5,7.5),p:rr(r1,0,6.28),b:bd(i+1),r:26})}
- flowers=[];for(let j=0;j<nF;j++){const d=rr(r2,.2,1),n=MAX_ESTRELLAS+j+1;flowers.push({k:'flower',n,x:rr(r2,.03,.97)*W,y:y0+d*(H-y0),h:(28+d*80)*rr(r2,.85,1.2),l:rr(r2,-.3,.3),p:rr(r2,0,6.28),col:PAL[j%4],s:4+d*7,b:bd(n),r:24})}
+ stars=[];for(const o of kinds.filter(o=>o.k==='s')){const i=o.n-1;let x,y,n=0;do{x=rr(r1,.03,.97)*W;y=rr(r1,.04,.66)*hy;n++}while(n<8&&Math.hypot(x-mX,y-mY)<mr*2.4);
+  const big=r1()<.12;stars.push({k:'star',si:o.i,n:i+1,x,y,s:big?rr(r1,9,13):rr(r1,4.5,7.5),p:rr(r1,0,6.28),b:bd(i+1),r:26})}
+ flowers=[];for(const o of kinds.filter(o=>o.k==='f')){const j=o.i,d=rr(r2,.2,1),n=o.n;flowers.push({k:'flower',n,x:rr(r2,.03,.97)*W,y:y0+d*(H-y0),h:(28+d*80)*rr(r2,.85,1.2),l:rr(r2,-.3,.3),p:rr(r2,0,6.28),col:PAL[j%4],s:4+d*7,b:bd(n),r:24})}
  flowers.sort((a,b)=>a.y-b.y);
  bands=Array.from({length:5},()=>({d:[],l:[]}));blades=[];
- for(let i=0;i<nG;i++){const d=Math.pow(r3(),.85),n=MAX_ESTRELLAS+MAX_FLORES+i+1,b={k:'blade',n,x:rr(r3,-10,W+10),y:y0+d*(H-y0),h:(9+d*58)*rr(r3,.6,1.4),l:rr(r3,-.35,.35),p:rr(r3,0,6.28),b:bd(n),r:14};
-  blades.push(b);bands[Math.min(4,d*5|0)][r3()<.22?'l':'d'].push(b)}
+ for(const o of kinds.filter(o=>o.k==='b')){const d=Math.pow(r3(),.85),n=o.n,b={k:'blade',n,x:rr(r3,-10,W+10),y:y0+d*(H-y0),h:(9+d*58)*rr(r3,.6,1.4),l:rr(r3,-.35,.35),p:rr(r3,0,6.28),b:bd(n),r:14};
+  blades.push(b);bands[Math.min(4,d*5|0)][r3()<.35?'l':'d'].push(b)}
  all=stars.concat(flowers,blades);
  all.forEach(it=>{it.sp=!!(PENSAMIENTOS[it.n-1]||{}).especial;if(it.sp){it.r*=1.3;if(it.k==='star')it.s*=1.6;if(it.k==='flower'){it.s*=1.5;it.col=PAL[3]}}});
- spec=all.filter(it=>it.sp&&it.k==='blade');
+ spec=all.filter(it=>it.sp&&it.k==='blade');tipA=clamp(1-(blades.length-60)/200,0,1)*.4;
  mists=!fresh?mists:Array.from({length:6},()=>({x:R(-W*.3,W),y:R(hy-H*.05,hy+H*.1),w:R(W*.35,W*.7),h:R(H*.05,H*.1),sp:R(4,12),a:R(.5,1)}));
  clouds=!fresh?clouds:[{x:mX-mr*2,y:mY+mr*.3,w:mr*6,sp:3},{x:W*.2,y:H*.14,w:W*.3,sp:2},{x:W*.55,y:H*.34,w:W*.28,sp:4},{x:mX-mr*5,y:mY-mr*1.1,w:mr*5,sp:2.5}];
 }
@@ -213,7 +216,7 @@ function drawFlower(it){const p=prog(it,2.6);if(t<it.b)return;const h=it.h*p,dx=
  for(let i=0;i<6;i++){ctx.rotate(Math.PI/3);ctx.beginPath();ctx.ellipse(0,-it.s*.55,it.s*.3,it.s*.58,0,0,7);ctx.fill()}
  ctx.fillStyle='#fff6d2';ctx.beginPath();ctx.arc(0,0,it.s*.26,0,7);ctx.fill();ctx.restore();ctx.globalAlpha=1}
 function burst(x,y,n){for(let i=0;i<n;i++){const a=Math.random()*6.28,v=20+Math.random()*90;parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-20,l:1+Math.random()*.8,s:6+Math.random()*10})}}
-const BC=['#122234','#15283a','#193043','#1d374a','#223f54'],LC=['rgba(130,175,205,.26)','rgba(140,185,210,.3)','rgba(150,195,220,.33)','rgba(160,205,230,.36)','rgba(170,212,235,.4)'];
+const BC=['#122234','#15283a','#193043','#1d374a','#223f54'],LC=['rgba(130,175,205,.4)','rgba(140,185,210,.45)','rgba(150,195,220,.5)','rgba(160,205,230,.55)','rgba(170,212,235,.6)'];
 function drawBands(){ctx.lineCap='round';
  bands.forEach((b,i)=>{[['d',BC[i]],['l',LC[i]]].forEach(([k,c])=>{ctx.beginPath();
   for(const g of b[k]){const pr=prog(g,2.5);if(t<g.b)continue;const h=g.h*pr,dx=dxOf(g.x,g.y,h,g.l,g.p);ctx.moveTo(g.x,g.y);ctx.quadraticCurveTo(g.x+dx*.25,g.y-h*.6,g.x+dx,g.y-h*.95);g.sx=g.x+dx;g.sy=g.y-h*.95;g.vis=pr>.8}
@@ -250,6 +253,7 @@ function frame(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;t+=dt;sx+=(s
  for(const it of flowers)drawFlower(it);
  if(hover&&hover.k==='blade'){ctx.globalCompositeOperation='lighter';gl(GL.gold,hover.sx,hover.sy,16,.9);ctx.globalCompositeOperation='source-over'}
  ctx.globalCompositeOperation='lighter';
+ if(tipA>0)for(const b of blades)if(t>=b.b)gl(GL.warm,b.sx,b.sy,8,tipA*prog(b,2.5));
  for(const b of spec)if(t>=b.b)gl(GL.gold,b.sx,b.sy,15,(.7+.3*Math.sin(t*2+b.p))*prog(b,2.5));
  parts=parts.filter(p=>{p.l-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.98;p.vy*=.98;if(p.l<=0)return false;gl(GL.gold,p.x,p.y,p.s,Math.min(1,p.l));return true});
  ctx.globalCompositeOperation='source-over';
@@ -257,14 +261,14 @@ function frame(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;t+=dt;sx+=(s
  requestAnimationFrame(frame)}
 cv.addEventListener('pointermove',e=>{pmx=e.clientX;pmy=e.clientY;touch=e.pointerType==='touch';if(!tiltOn)sxT=pmx/W-.5});
 cv.addEventListener('pointerleave',()=>{pmx=pmy=-999});
-let openedAt=0,con=null,tiltOn=false,spec=[],fq=[];
+let openedAt=0,con=null,tiltOn=false,spec=[],fq=[],tipA=0;
 const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 function nextFrase(){if(!fq.length)fq=FRASES_FUGACES.slice().sort(()=>Math.random()-.5);return fq.pop()}
 cv.addEventListener('pointerdown',e=>{touch=e.pointerType==='touch';pmx=e.clientX;pmy=e.clientY;
  let sh=null;for(const q of shoot)if(q.msg&&q.l>0&&Math.hypot(q.x-e.clientX,q.y-e.clientY)<(touch?60:38))sh=q;
  if(sh){sh.l=0;$('txt').textContent=sh.msg;$('when').textContent='';$('what').textContent='';$('kind').textContent='Una estrella fugaz que atrapaste';document.querySelector('#card .o').textContent='✦';buzz([12,50,12]);$('veil').classList.add('on');modal=true;openedAt=performance.now();burst(sh.x,sh.y,22);if(touch)setTimeout(()=>{pmx=pmy=-999},400);return}
  const it=pick(e.clientX,e.clientY);
- if(it){const P=PENSAMIENTOS[it.n-1]||{};$('txt').textContent='Pensamiento n.º '+it.n;$('when').textContent=fmt(P.fecha);$('what').textContent=P.texto||'';$('kind').textContent={star:'Una estrella en el cielo',flower:'Una flor en el campo',blade:'Un tallo de pasto'}[it.k];if(it.sp)$('kind').textContent='Un momento especial · '+$('kind').textContent;document.querySelector('#card .o').textContent=it.sp?'✦ ✦ ✦':'✦';con=it.k==='star'?{it,t0:t,c:0,ns:[stars[it.n-2],stars[it.n]].filter(Boolean)}:null;buzz(18);$('veil').classList.add('on');modal=true;openedAt=performance.now();burst(it.sx,it.sy,18)}
+ if(it){const P=PENSAMIENTOS[it.n-1]||{};$('txt').textContent='Pensamiento n.º '+it.n;$('when').textContent=fmt(P.fecha);$('what').textContent=P.texto||'';$('kind').textContent={star:'Una estrella en el cielo',flower:'Una flor en el campo',blade:'Un tallo de pasto'}[it.k];if(it.sp)$('kind').textContent='Un momento especial · '+$('kind').textContent;document.querySelector('#card .o').textContent=it.sp?'✦ ✦ ✦':'✦';con=it.k==='star'?{it,t0:t,c:0,ns:[stars[it.si-1],stars[it.si+1]].filter(Boolean)}:null;buzz(18);$('veil').classList.add('on');modal=true;openedAt=performance.now();burst(it.sx,it.sy,18)}
  if(touch)setTimeout(()=>{pmx=pmy=-999},400)});
 $('veil').addEventListener('click',()=>{if(performance.now()-openedAt<500)return;$('veil').classList.remove('on');modal=false;if(con&&!con.c)con.c=t});
 addEventListener('keydown',e=>{if(e.key==='Escape'){$('veil').classList.remove('on');modal=false;if(con&&!con.c)con.c=t}});
@@ -274,7 +278,7 @@ function onTilt(e){const a=(screen.orientation&&screen.orientation.angle)||0,v=a
  if(typeof DeviceOrientationEvent.requestPermission==='function')addEventListener('click',()=>{try{DeviceOrientationEvent.requestPermission().then(r=>{if(r==='granted')go()}).catch(()=>{})}catch(e){}},{once:true});else go()})();
 // textos
 function updateTexts(){$('count').textContent=V===0?'Todavía no hay nada aquí':`${V} ${V===1?'vez':'veces'} pensé en ${NOMBRE}`;
-$('etapa').textContent=V===0?'':V<=MAX_ESTRELLAS?`Cielo: ${V} de ${MAX_ESTRELLAS} estrellas`:V<=MAX_ESTRELLAS+MAX_FLORES?`Campo: ${V-MAX_ESTRELLAS} de ${MAX_FLORES} flores`:`Pasto: ${nG} de ${MAX_PASTO} tallos`;}
+$('etapa').textContent=V===0?'':`${nS} ${nS===1?'estrella':'estrellas'} · ${nF} ${nF===1?'flor':'flores'} · ${nG} ${nG===1?'tallo':'tallos'}`;}
 $('hint').textContent=V===0?`Todo está en calma. Cada vez que piense en ${NOMBRE}, algo se encenderá aquí.`:'Toca una estrella, una flor o un tallo';
 setTimeout(()=>$('hint').classList.add('off'),V===0?14000:9000);
 let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(build,200)});
